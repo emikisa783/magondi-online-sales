@@ -165,9 +165,7 @@ export function App() {
         onClose={() => setAuthOpen(false)}
         user={user}
         onSetUser={setUser}
-        onOpenAdmin={() => {
-          if (user?.role === 'admin') setView('admin');
-        }}
+        onOpenAdmin={() => setView('admin')}
       />
     </>
   );

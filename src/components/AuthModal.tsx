@@ -86,7 +86,7 @@ export const AuthModal: React.FC<AuthModalProps> = ({
           if (signInErr) throw signInErr;
           if (data.user) {
             const isAdmin = data.user.app_metadata?.role === 'admin';
-            onSetUser({
+            const profile: UserProfile = {
               id: data.user.id,
               name: (data.user.user_metadata?.full_name as string) || email.split('@')[0],
               email: data.user.email || email.trim(),
@@ -94,32 +94,50 @@ export const AuthModal: React.FC<AuthModalProps> = ({
               role: isAdmin ? 'admin' : 'customer',
               provider: 'email',
               createdAt: data.user.created_at,
-            });
+            };
+            onSetUser(profile);
+            onClose();
+            if (isAdmin) onOpenAdmin();
+            return;
           }
         }
         onClose();
         return;
       }
 
-      // Secure local session when Supabase env vars are not yet connected
+      // Local mode (before Supabase .env is connected): first registered user is store owner
       if (mode === 'signup' && (!name.trim() || !phone.trim())) {
         throw new Error('Please enter your name and phone number.');
       }
       if (password.length < 6) {
         throw new Error('Password must be at least 6 characters.');
       }
+      const { fetchRegisteredUsers } = await import('../lib/storeApi');
+      const existingUsers = await fetchRegisteredUsers();
+      const matched = existingUsers.find(
+        (u) => u.email.toLowerCase() === email.trim().toLowerCase()
+      );
+      if (mode === 'signin' && matched) {
+        onSetUser(matched);
+        onClose();
+        if (matched.role === 'admin') onOpenAdmin();
+        return;
+      }
+      const role: UserProfile['role'] =
+        existingUsers.length === 0 ? 'admin' : 'customer';
       const profile: UserProfile = {
         id: `usr-${Date.now()}`,
         name: name.trim() || email.split('@')[0],
         email: email.trim(),
         phone: phone.trim(),
-        role: 'customer',
+        role,
         provider: 'email',
         createdAt: new Date().toISOString(),
       };
       await registerUserLocal(profile);
       onSetUser(profile);
       onClose();
+      if (role === 'admin') onOpenAdmin();
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Authentication failed.');
     } finally {
