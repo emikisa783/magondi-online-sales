@@ -332,6 +332,7 @@ export async function fetchRegisteredUsers(): Promise<UserProfile[]> {
         phone: r.phone,
         role: r.role,
         provider: 'email',
+        avatarUrl: r.avatar_url || '',
         createdAt: r.created_at,
       }));
     }
@@ -344,4 +345,263 @@ export async function registerUserLocal(user: UserProfile): Promise<void> {
   const existing = await fetchRegisteredUsers();
   const filtered = existing.filter((u) => u.email !== user.email);
   localStorage.setItem(KEYS.users, JSON.stringify([user, ...filtered]));
+}
+
+// ---------------- PROFILE EDIT & ORDER HISTORY ----------------
+const HISTORY_KEY = 'magondi_history_v1';
+
+export async function updateUserProfile(profile: UserProfile): Promise<void> {
+  if (isSupabaseConfigured && supabase) {
+    await supabase.auth.updateUser({
+      data: {
+        full_name: profile.name,
+        phone: profile.phone,
+        avatar_url: profile.avatarUrl ?? '',
+      },
+    });
+    const { error } = await supabase
+      .from('profiles')
+      .update({
+        full_name: profile.name,
+        phone: profile.phone,
+        avatar_url: profile.avatarUrl ?? '',
+        saved_location: profile.savedLocation ?? null,
+        saved_notes: profile.savedNotes ?? '',
+      })
+      .eq('id', profile.id);
+    if (error) throw error;
+  }
+  await registerUserLocal(profile);
+}
+
+export async function fetchOrderHistory(userId?: string): Promise<import('../types').OrderHistoryItem[]> {
+  if (isSupabaseConfigured && supabase) {
+    let query = supabase
+      .from('order_history')
+      .select('*')
+      .order('created_at', { ascending: false });
+    if (userId) query = query.eq('user_id', userId);
+    const { data, error } = await query;
+    if (!error && data) {
+      return data.map((r) => ({
+        id: r.id,
+        userId: r.user_id,
+        customerName: r.customer_name,
+        customerPhone: r.customer_phone,
+        deliveryLocation: r.delivery_location,
+        mapUrl: r.map_url,
+        itemsSummary: r.items_summary,
+        totalUgx: r.total_ugx,
+        createdAt: r.created_at,
+      }));
+    }
+  }
+  const saved = localStorage.getItem(HISTORY_KEY);
+  const all = saved ? (JSON.parse(saved) as import('../types').OrderHistoryItem[]) : [];
+  return userId ? all.filter((h) => h.userId === userId) : all;
+}
+
+export async function saveOrderHistory(
+  entry: Omit<import('../types').OrderHistoryItem, 'id' | 'createdAt'>
+): Promise<void> {
+  if (isSupabaseConfigured && supabase) {
+    await supabase.from('order_history').insert({
+      user_id: entry.userId,
+      customer_name: entry.customerName,
+      customer_phone: entry.customerPhone,
+      delivery_location: entry.deliveryLocation,
+      map_url: entry.mapUrl ?? null,
+      items_summary: entry.itemsSummary,
+      total_ugx: entry.totalUgx,
+    });
+    return;
+  }
+  const existing = await fetchOrderHistory();
+  const created: import('../types').OrderHistoryItem = {
+    ...entry,
+    id: `hist-${Date.now()}`,
+    createdAt: new Date().toISOString(),
+  };
+  localStorage.setItem(HISTORY_KEY, JSON.stringify([created, ...existing]));
+}
+
+// ---------------- DELIVERY ZONES & SHIPPING FEES ----------------
+const ZONES_KEY = 'magondi_zones_v1';
+const ZONES_INIT_KEY = 'magondi_zones_init_v1';
+const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+export async function fetchDeliveryZones(): Promise<import('../types').DeliveryZone[]> {
+  if (isSupabaseConfigured && supabase) {
+    const { data, error } = await supabase
+      .from('delivery_zones')
+      .select('*')
+      .order('fee_ugx', { ascending: true });
+    if (!error && data) {
+      if (data.length > 0) {
+        return data.map((r) => ({
+          id: r.id,
+          name: r.name,
+          lat: r.lat,
+          lng: r.lng,
+          radiusKm: r.radius_km,
+          feeUgx: r.fee_ugx,
+        }));
+      }
+      if (localStorage.getItem(ZONES_INIT_KEY) === 'done') {
+        return [];
+      }
+    }
+  }
+  const saved = localStorage.getItem(ZONES_KEY);
+  if (saved !== null) return JSON.parse(saved);
+  const { STARTER_ZONES } = await import('../data/starterProducts');
+  localStorage.setItem(ZONES_KEY, JSON.stringify(STARTER_ZONES));
+  return STARTER_ZONES;
+}
+
+async function seedStarterZonesToSupabaseExcept(
+  excludeId?: string,
+  overrideFee?: { id: string; feeUgx: number }
+): Promise<void> {
+  if (!isSupabaseConfigured || !supabase) return;
+  localStorage.setItem(ZONES_INIT_KEY, 'done');
+  const current = JSON.parse(localStorage.getItem(ZONES_KEY) || '[]') as import('../types').DeliveryZone[];
+  const { STARTER_ZONES } = await import('../data/starterProducts');
+  const base = current.length > 0 ? current : STARTER_ZONES;
+  const rows = base
+    .filter((z) => z.id !== excludeId)
+    .map((z) => ({
+      name: z.name,
+      lat: z.lat,
+      lng: z.lng,
+      radius_km: z.radiusKm,
+      fee_ugx: overrideFee && z.id === overrideFee.id ? overrideFee.feeUgx : z.feeUgx,
+    }));
+  if (rows.length > 0) {
+    await supabase.from('delivery_zones').insert(rows);
+  }
+}
+
+export async function saveDeliveryZone(
+  zone: Omit<import('../types').DeliveryZone, 'id'>
+): Promise<void> {
+  if (isSupabaseConfigured && supabase) {
+    localStorage.setItem(ZONES_INIT_KEY, 'done');
+    const { error } = await supabase.from('delivery_zones').insert({
+      name: zone.name,
+      lat: zone.lat,
+      lng: zone.lng,
+      radius_km: zone.radiusKm,
+      fee_ugx: zone.feeUgx,
+    });
+    if (error) throw error;
+    return;
+  }
+  const existing = await fetchDeliveryZones();
+  localStorage.setItem(
+    ZONES_KEY,
+    JSON.stringify([...existing, { ...zone, id: `zone-${Date.now()}` }])
+  );
+}
+
+export async function updateDeliveryZoneFee(id: string, feeUgx: number): Promise<void> {
+  const safeFee = Math.max(0, feeUgx);
+  if (isSupabaseConfigured && supabase) {
+    if (!UUID_RE.test(id)) {
+      await seedStarterZonesToSupabaseExcept(undefined, { id, feeUgx: safeFee });
+      return;
+    }
+    const { error } = await supabase
+      .from('delivery_zones')
+      .update({ fee_ugx: safeFee })
+      .eq('id', id);
+    if (error) throw error;
+    return;
+  }
+  const existing = await fetchDeliveryZones();
+  localStorage.setItem(
+    ZONES_KEY,
+    JSON.stringify(existing.map((z) => (z.id === id ? { ...z, feeUgx: safeFee } : z)))
+  );
+}
+
+export async function deleteDeliveryZone(id: string): Promise<void> {
+  if (isSupabaseConfigured && supabase) {
+    if (!UUID_RE.test(id)) {
+      await seedStarterZonesToSupabaseExcept(id);
+      return;
+    }
+    localStorage.setItem(ZONES_INIT_KEY, 'done');
+    const { error } = await supabase.from('delivery_zones').delete().eq('id', id);
+    if (error) throw error;
+    return;
+  }
+  const existing = await fetchDeliveryZones();
+  localStorage.setItem(ZONES_KEY, JSON.stringify(existing.filter((z) => z.id !== id)));
+}
+
+// ---------------- CUSTOMER PIN REQUESTS (FOR ADMIN ZONE ASSIGNMENT) ----------------
+const PIN_REQ_KEY = 'magondi_pin_requests_v1';
+
+export async function fetchCustomerPinRequests(): Promise<import('../types').CustomerPinRequest[]> {
+  if (isSupabaseConfigured && supabase) {
+    const { data, error } = await supabase
+      .from('customer_pin_requests')
+      .select('*')
+      .order('created_at', { ascending: false });
+    if (!error && data) {
+      return data.map((r) => ({
+        id: r.id,
+        customerName: r.customer_name,
+        customerPhone: r.customer_phone,
+        label: r.label,
+        lat: r.lat,
+        lng: r.lng,
+        mapUrl: r.map_url,
+        inRange: r.in_range,
+        assigned: r.assigned,
+        createdAt: r.created_at,
+      }));
+    }
+  }
+  const saved = localStorage.getItem(PIN_REQ_KEY);
+  return saved ? JSON.parse(saved) : [];
+}
+
+export async function saveCustomerPinRequest(
+  req: Omit<import('../types').CustomerPinRequest, 'id' | 'assigned' | 'createdAt'>
+): Promise<void> {
+  if (isSupabaseConfigured && supabase) {
+    await supabase.from('customer_pin_requests').insert({
+      customer_name: req.customerName,
+      customer_phone: req.customerPhone,
+      label: req.label,
+      lat: req.lat,
+      lng: req.lng,
+      map_url: req.mapUrl,
+      in_range: req.inRange,
+      assigned: false,
+    });
+    return;
+  }
+  const existing = await fetchCustomerPinRequests();
+  const created: import('../types').CustomerPinRequest = {
+    ...req,
+    id: `pin-${Date.now()}`,
+    assigned: false,
+    createdAt: new Date().toISOString(),
+  };
+  localStorage.setItem(PIN_REQ_KEY, JSON.stringify([created, ...existing]));
+}
+
+export async function markPinRequestAssigned(id: string): Promise<void> {
+  if (isSupabaseConfigured && supabase) {
+    await supabase.from('customer_pin_requests').update({ assigned: true }).eq('id', id);
+    return;
+  }
+  const existing = await fetchCustomerPinRequests();
+  localStorage.setItem(
+    PIN_REQ_KEY,
+    JSON.stringify(existing.map((r) => (r.id === id ? { ...r, assigned: true } : r)))
+  );
 }

@@ -152,3 +152,62 @@ export const sanitizePhoneForWa = (raw: string) => {
   }
   return digits || '256789952611';
 };
+
+export const STARTER_ZONES: import('../types').DeliveryZone[] = [
+  {
+    id: 'zone-1',
+    name: 'Busia Town & Border',
+    lat: 0.4608,
+    lng: 34.0922,
+    radiusKm: 3.5,
+    feeUgx: 3000,
+  },
+  {
+    id: 'zone-2',
+    name: 'Dabani & Sofia',
+    lat: 0.445,
+    lng: 34.07,
+    radiusKm: 7,
+    feeUgx: 5000,
+  },
+  {
+    id: 'zone-3',
+    name: 'Masafu & Majanji Rd',
+    lat: 0.405,
+    lng: 34.045,
+    radiusKm: 16,
+    feeUgx: 8000,
+  },
+  {
+    id: 'zone-4',
+    name: 'Lumino & Bugiri Rd',
+    lat: 0.34,
+    lng: 33.99,
+    radiusKm: 25,
+    feeUgx: 12000,
+  },
+];
+
+function haversineKm(lat1: number, lng1: number, lat2: number, lng2: number): number {
+  const R = 6371;
+  const dLat = ((lat2 - lat1) * Math.PI) / 180;
+  const dLng = ((lng2 - lng1) * Math.PI) / 180;
+  const a =
+    Math.sin(dLat / 2) ** 2 +
+    Math.cos((lat1 * Math.PI) / 180) *
+      Math.cos((lat2 * Math.PI) / 180) *
+      Math.sin(dLng / 2) ** 2;
+  return R * 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
+}
+
+export function findMatchingZone(
+  lat: number,
+  lng: number,
+  zones: import('../types').DeliveryZone[]
+): import('../types').DeliveryZone | null {
+  const matches = zones
+    .map((z) => ({ zone: z, dist: haversineKm(lat, lng, z.lat, z.lng) }))
+    .filter((m) => m.dist <= m.zone.radiusKm)
+    .sort((a, b) => a.dist - b.dist);
+  return matches.length > 0 ? matches[0].zone : null;
+}

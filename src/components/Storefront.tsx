@@ -30,6 +30,7 @@ import {
   UserProfile,
 } from '../types';
 import { formatUgx, sanitizePhoneForWa } from '../data/starterProducts';
+import { encodeOrderLink } from './OrderCardView';
 
 interface StorefrontProps {
   banners: BannerSlide[];
@@ -193,8 +194,33 @@ export const Storefront: React.FC<StorefrontProps> = ({
   };
 
   const handleQuickWhatsApp = (p: Product, size: string, color: string) => {
+    if (!user) {
+      setDetailProduct(null);
+      onOpenAuth();
+      return;
+    }
     const price = p.salePriceUgx ?? p.priceUgx;
-    const msg = `Hello *${settings.storeName}* (${settings.district}), I want to order:\n• *${p.title}*\n• Size: ${size} | Color: ${color}\n• Price: ${formatUgx(price)}\nIs it available?`;
+    const orderId = `MG-${Date.now().toString().slice(-5)}`;
+    const orderCardUrl = encodeOrderLink({
+      orderId,
+      createdAt: new Date().toISOString(),
+      customerName: user.name,
+      customerPhone: user.phone || user.email,
+      deliveryLocation: settings.district,
+      mapUrl: null,
+      totalUgx: price,
+      items: [
+        {
+          title: p.title,
+          imageUrl: p.imageUrl,
+          size,
+          color,
+          quantity: 1,
+          unitPriceUgx: price,
+        },
+      ],
+    });
+    const msg = `*${settings.storeName}* — Quick Order #${orderId}\n*${p.title}* (${size}, ${color}) • *${formatUgx(price)}*\n\nView Full Order Card (Photo & Details):\n${orderCardUrl}`;
     const wa = sanitizePhoneForWa(settings.whatsappNumber);
     window.open(`https://wa.me/${wa}?text=${encodeURIComponent(msg)}`, '_blank', 'noopener,noreferrer');
   };
@@ -247,7 +273,7 @@ export const Storefront: React.FC<StorefrontProps> = ({
             />
           </div>
 
-          <div className="flex items-center gap-2">
+          <div className="hidden md:flex items-center gap-2">
             <button
               onClick={() => setWishlistOpen(true)}
               className="relative inline-flex items-center gap-1.5 px-3 py-2 rounded-xl neu-btn text-xs font-semibold text-slate-700 cursor-pointer"
@@ -258,15 +284,19 @@ export const Storefront: React.FC<StorefrontProps> = ({
                   wishlist.length > 0 ? 'fill-[#f95738] text-[#f95738]' : 'text-slate-600'
                 }`}
               />
-              <span className="hidden sm:inline">Wishlist ({wishlist.length})</span>
+              <span>Wishlist ({wishlist.length})</span>
             </button>
 
             <button
               onClick={onOpenAuth}
               className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl neu-btn text-xs font-semibold text-[#0f214d] cursor-pointer"
             >
-              <User className="w-4 h-4" />
-              <span className="hidden sm:inline">
+              {user?.avatarUrl ? (
+                <img src={user.avatarUrl} alt={user.name} className="w-5 h-5 rounded-full object-cover" />
+              ) : (
+                <User className="w-4 h-4" />
+              )}
+              <span>
                 {user ? user.name.split(' ')[0] : 'Sign In'}
               </span>
             </button>
@@ -276,7 +306,7 @@ export const Storefront: React.FC<StorefrontProps> = ({
               className="relative inline-flex items-center gap-2 px-3.5 py-2 rounded-xl neu-btn-dark text-xs font-semibold cursor-pointer"
             >
               <ShoppingBag className="w-4 h-4" />
-              <span className="hidden sm:inline">Bag</span>
+              <span>Bag</span>
               {cartCount > 0 && (
                 <span className="px-1.5 py-0.5 rounded-full bg-[#f95738] text-white text-[10px] font-bold">
                   {cartCount}
@@ -995,7 +1025,7 @@ export const Storefront: React.FC<StorefrontProps> = ({
                     className="w-full py-3 rounded-xl neu-btn-whatsapp disabled:opacity-40 text-xs font-semibold flex items-center justify-center gap-1.5 cursor-pointer"
                   >
                     <MessageCircle className="w-4 h-4" />
-                    Order on WhatsApp
+                    {user ? 'Order on WhatsApp' : 'Sign In to Order on WhatsApp'}
                   </button>
                 </div>
               </div>

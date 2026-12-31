@@ -54,7 +54,21 @@ export interface UserProfile {
   phone: string;
   role: 'customer' | 'admin';
   provider: 'email' | 'google';
+  avatarUrl?: string;
   savedLocation?: DeliveryLocation;
+  savedNotes?: string;
+  createdAt: string;
+}
+
+export interface OrderHistoryItem {
+  id: string;
+  userId: string;
+  customerName: string;
+  customerPhone: string;
+  deliveryLocation: string;
+  mapUrl?: string | null;
+  itemsSummary: string;
+  totalUgx: number;
   createdAt: string;
 }
 
@@ -67,4 +81,26 @@ export interface StoreSettings {
   physicalAddress: string;
   supportEmail: string;
   termsText: string;
+}
+
+export interface DeliveryZone {
+  id: string;
+  name: string;
+  lat: number;
+  lng: number;
+  radiusKm: number;
+  feeUgx: number;
+}
+
+export interface CustomerPinRequest {
+  id: string;
+  customerName: string;
+  customerPhone: string;
+  label: string;
+  lat: number;
+  lng: number;
+  mapUrl: string;
+  inRange: boolean;
+  assigned: boolean;
+  createdAt: string;
 }

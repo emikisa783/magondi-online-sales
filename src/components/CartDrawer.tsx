@@ -1,74 +1,150 @@
 import React, { useEffect, useState } from 'react';
-import { MessageCircle, Minus, Plus, ShoppingBag, Trash2, X } from 'lucide-react';
-import { CartItem, DeliveryLocation, StoreSettings, UserProfile } from '../types';
-import { formatUgx, sanitizePhoneForWa } from '../data/starterProducts';
+import { Lock, MapPin, MessageCircle, Minus, Plus, ShoppingBag, Trash2, Truck, X } from 'lucide-react';
+import { CartItem, DeliveryLocation, DeliveryZone, StoreSettings, UserProfile } from '../types';
+import { findMatchingZone, formatUgx, sanitizePhoneForWa } from '../data/starterProducts';
+import { saveCustomerPinRequest, saveOrderHistory, updateUserProfile } from '../lib/storeApi';
 import { DeliveryMapPicker } from './DeliveryMapPicker';
+import { encodeOrderLink } from './OrderCardView';
 
 interface CartDrawerProps {
   open: boolean;
   onClose: () => void;
   items: CartItem[];
+  zones: DeliveryZone[];
   settings: StoreSettings;
   customer: UserProfile | null;
   onUpdateQty: (idx: number, delta: number) => void;
   onRemoveItem: (idx: number) => void;
   onClearCart: () => void;
+  onRequireAuth: () => void;
+  onUpdateUser: (profile: UserProfile) => void;
+  onOrderRecorded: () => void;
 }
 
 export const CartDrawer: React.FC<CartDrawerProps> = ({
   open,
   onClose,
   items,
+  zones,
   settings,
   customer,
   onUpdateQty,
   onRemoveItem,
   onClearCart,
+  onRequireAuth,
+  onUpdateUser,
+  onOrderRecorded,
 }) => {
   const [customerName, setCustomerName] = useState(customer?.name ?? '');
   const [customerPhone, setCustomerPhone] = useState(customer?.phone ?? '');
-  const [deliveryNotes, setDeliveryNotes] = useState('');
+  const [deliveryNotes, setDeliveryNotes] = useState(customer?.savedNotes ?? '');
   const [mapLoc, setMapLoc] = useState<DeliveryLocation | null>(
     customer?.savedLocation ?? null
   );
+  const [manualZoneId, setManualZoneId] = useState<string>(zones[0]?.id ?? '');
 
   useEffect(() => {
     if (customer) {
       if (!customerName) setCustomerName(customer.name);
       if (!customerPhone) setCustomerPhone(customer.phone);
+      if (!deliveryNotes && customer.savedNotes) setDeliveryNotes(customer.savedNotes);
     }
   }, [customer]);
 
   if (!open) return null;
 
-  const subtotal = items.reduce((sum, item) => {
+  const itemsSubtotal = items.reduce((sum, item) => {
     const unit = item.product.salePriceUgx ?? item.product.priceUgx;
     return sum + unit * item.quantity;
   }, 0);
 
-  const handleWhatsAppCheckout = (e: React.FormEvent) => {
+  const matchedZone = mapLoc ? findMatchingZone(mapLoc.lat, mapLoc.lng, zones) : null;
+  const activeZone =
+    matchedZone || zones.find((z) => z.id === manualZoneId) || zones[0] || null;
+  const deliveryFeeUgx = activeZone ? activeZone.feeUgx : 0;
+  const grandTotal = itemsSubtotal + deliveryFeeUgx;
+
+  const handleWhatsAppCheckout = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (!customer) {
+      onRequireAuth();
+      return;
+    }
     if (items.length === 0 || !customerName.trim() || !customerPhone.trim()) return;
 
     const locationText =
       [deliveryNotes.trim(), mapLoc?.label].filter(Boolean).join(' — ') ||
-      'Pickup / To be confirmed';
+      'Busia District (To be confirmed)';
+
+    const itemsSummary = items
+      .map((i) => `${i.product.title} (${i.selectedSize}, ${i.selectedColor}) x${i.quantity}`)
+      .join(', ');
+
+    // Save last used location + record history for dashboard
+    const updatedUser: UserProfile = {
+      ...customer,
+      name: customerName.trim(),
+      phone: customerPhone.trim(),
+      savedNotes: deliveryNotes.trim() || customer.savedNotes,
+      savedLocation: mapLoc ?? customer.savedLocation,
+    };
+    await updateUserProfile(updatedUser);
+    onUpdateUser(updatedUser);
+    await saveOrderHistory({
+      userId: customer.id,
+      customerName: customerName.trim(),
+      customerPhone: customerPhone.trim(),
+      deliveryLocation: `${locationText}${activeZone ? ` (${activeZone.name})` : ''}`,
+      mapUrl: mapLoc?.mapUrl ?? null,
+      itemsSummary,
+      totalUgx: grandTotal,
+    });
+    if (mapLoc) {
+      await saveCustomerPinRequest({
+        customerName: customerName.trim(),
+        customerPhone: customerPhone.trim(),
+        label: mapLoc.label,
+        lat: mapLoc.lat,
+        lng: mapLoc.lng,
+        mapUrl: mapLoc.mapUrl,
+        inRange: Boolean(matchedZone),
+      });
+    }
+    onOrderRecorded();
+
+    const orderId = `MG-${Date.now().toString().slice(-5)}`;
+    const outOfRange = Boolean(mapLoc && !matchedZone);
+    const orderCardUrl = encodeOrderLink({
+      orderId,
+      createdAt: new Date().toISOString(),
+      customerName: customerName.trim(),
+      customerPhone: customerPhone.trim(),
+      deliveryLocation: locationText,
+      deliveryZoneName: outOfRange ? 'Outside Preset Zones (Quote Needed)' : activeZone?.name,
+      deliveryFeeUgx: outOfRange ? 0 : deliveryFeeUgx,
+      itemsSubtotalUgx: itemsSubtotal,
+      mapUrl: mapLoc?.mapUrl ?? null,
+      totalUgx: outOfRange ? itemsSubtotal : grandTotal,
+      items: items.map((item) => ({
+        title: item.product.title,
+        imageUrl: item.product.imageUrl,
+        size: item.selectedSize,
+        color: item.selectedColor,
+        quantity: item.quantity,
+        unitPriceUgx: item.product.salePriceUgx ?? item.product.priceUgx,
+      })),
+    });
 
     const lines = [
-      `Hello *${settings.storeName}*, I would like to place an order:`,
+      `*${settings.storeName}* — New Order #${orderId}`,
+      outOfRange
+        ? `Items: ${formatUgx(itemsSubtotal)} • *Outside Preset Zones — Please quote transport fee for this pin!*`
+        : `Items: ${formatUgx(itemsSubtotal)} + Transport (${activeZone?.name ?? 'Busia'}): ${formatUgx(deliveryFeeUgx)}`,
+      `Total: *${formatUgx(outOfRange ? itemsSubtotal : grandTotal)}*`,
       '',
-      ...items.map((item, idx) => {
-        const unit = item.product.salePriceUgx ?? item.product.priceUgx;
-        return `${idx + 1}. *${item.product.title}* (${item.selectedSize}, ${item.selectedColor}) x${item.quantity} — ${formatUgx(
-          unit * item.quantity
-        )}`;
-      }),
-      '',
-      `*Total:* ${formatUgx(subtotal)}`,
-      `*Name:* ${customerName.trim()}`,
-      `*Phone:* ${customerPhone.trim()}`,
-      `*Delivery Area:* ${locationText}`,
-      ...(mapLoc ? [`*Google Maps Pin:* ${mapLoc.mapUrl}`] : []),
+      `View Full Order Card (Photos & Details):`,
+      orderCardUrl,
+      ...(mapLoc ? ['', `Delivery Map Pin: ${mapLoc.mapUrl}`] : []),
     ];
 
     const waNumber = sanitizePhoneForWa(settings.whatsappNumber);
@@ -169,9 +245,19 @@ export const CartDrawer: React.FC<CartDrawerProps> = ({
 
         {items.length > 0 && (
           <form onSubmit={handleWhatsAppCheckout} className="pt-3 border-t border-slate-300/60 space-y-3.5 pb-4">
-            <div className="flex items-center justify-between text-sm font-bold text-[#0f214d]">
-              <span>Order Total</span>
-              <span className="font-heading text-lg">{formatUgx(subtotal)}</span>
+            <div className="neu-inset p-3 space-y-1 text-xs">
+              <div className="flex justify-between text-slate-600">
+                <span>Items Subtotal</span>
+                <span className="font-semibold">{formatUgx(itemsSubtotal)}</span>
+              </div>
+              <div className="flex justify-between text-slate-600">
+                <span>Transport ({activeZone?.name ?? 'Busia'})</span>
+                <span className="font-semibold text-[#f95738]">{formatUgx(deliveryFeeUgx)}</span>
+              </div>
+              <div className="flex justify-between text-sm font-bold text-[#0f214d] pt-1 border-t border-slate-300/60">
+                <span>Total (with Transport)</span>
+                <span className="font-heading text-base">{formatUgx(grandTotal)}</span>
+              </div>
             </div>
 
             <div className="space-y-2">
@@ -199,15 +285,87 @@ export const CartDrawer: React.FC<CartDrawerProps> = ({
               </div>
             </div>
 
+            {customer?.savedLocation && (
+              <div className="neu-inset p-3 flex items-center justify-between gap-2 text-xs">
+                <div className="min-w-0">
+                  <div className="font-bold text-[#0f214d] flex items-center gap-1">
+                    <MapPin className="w-3.5 h-3.5 text-[#f95738]" /> Last Used Delivery Pin
+                  </div>
+                  <div className="text-[11px] text-slate-600 truncate">
+                    {customer.savedLocation.label}
+                  </div>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => setMapLoc(customer.savedLocation!)}
+                  className="px-3 py-1.5 rounded-xl neu-btn text-[11px] font-semibold text-emerald-700 shrink-0 cursor-pointer"
+                >
+                  Use Again
+                </button>
+              </div>
+            )}
+
             <DeliveryMapPicker value={mapLoc} onChange={setMapLoc} />
 
-            <button
-              type="submit"
-              className="w-full py-3.5 rounded-2xl neu-btn-whatsapp font-semibold text-sm flex items-center justify-center gap-2 cursor-pointer"
-            >
-              <MessageCircle className="w-4 h-4" />
-              <span>Send Order &amp; Map Pin on WhatsApp</span>
-            </button>
+            {/* Transport Fee Pop-Up Banner */}
+            {mapLoc && !matchedZone ? (
+              <div className="p-3 rounded-xl bg-rose-50 border border-rose-200 text-xs space-y-1">
+                <div className="font-bold text-rose-700 flex items-center gap-1.5">
+                  <Truck className="w-4 h-4" /> Outside Preset Delivery Zones
+                </div>
+                <p className="text-[11px] text-rose-600">
+                  Your pin has been saved for our team. We will message you the exact transport fee on WhatsApp!
+                </p>
+              </div>
+            ) : (
+              activeZone && (
+                <div className="p-3 rounded-xl bg-amber-50 border border-amber-200 text-xs space-y-1.5">
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="font-bold text-[#0f214d] flex items-center gap-1.5">
+                      <Truck className="w-4 h-4 text-[#f95738]" />
+                      {matchedZone
+                        ? `Zone Matched: ${matchedZone.name}`
+                        : 'Select Delivery Zone'}
+                    </span>
+                    <span className="font-extrabold text-[#f95738]">
+                      +{formatUgx(deliveryFeeUgx)}
+                    </span>
+                  </div>
+                  {!matchedZone && zones.length > 0 && (
+                    <select
+                      value={activeZone.id}
+                      onChange={(e) => setManualZoneId(e.target.value)}
+                      className="w-full px-2.5 py-1.5 rounded-lg bg-white border border-amber-200 text-xs font-medium"
+                    >
+                      {zones.map((z) => (
+                        <option key={z.id} value={z.id}>
+                          {z.name} — {formatUgx(z.feeUgx)}
+                        </option>
+                      ))}
+                    </select>
+                  )}
+                </div>
+              )
+            )}
+
+            {!customer ? (
+              <button
+                type="button"
+                onClick={onRequireAuth}
+                className="w-full py-3.5 rounded-2xl neu-btn-dark font-semibold text-sm flex items-center justify-center gap-2 cursor-pointer"
+              >
+                <Lock className="w-4 h-4" />
+                <span>Sign In to Send Order on WhatsApp</span>
+              </button>
+            ) : (
+              <button
+                type="submit"
+                className="w-full py-3.5 rounded-2xl neu-btn-whatsapp font-semibold text-sm flex items-center justify-center gap-2 cursor-pointer"
+              >
+                <MessageCircle className="w-4 h-4" />
+                <span>Send Order &amp; Map Pin on WhatsApp</span>
+              </button>
+            )}
             <p className="text-[11px] text-center text-slate-500">
               Sends directly to +{sanitizePhoneForWa(settings.whatsappNumber)} on WhatsApp
             </p>

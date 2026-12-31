@@ -2,6 +2,9 @@ import React, { useState } from 'react';
 import {
   ArrowLeft,
   CheckCircle2,
+  ChevronLeft,
+  ChevronRight,
+  FileText,
   Flame,
   Image as ImageIcon,
   Layers,
@@ -13,21 +16,35 @@ import {
   Settings,
   Trash2,
   TrendingUp,
+  Truck,
   Upload,
   Users,
   X,
 } from 'lucide-react';
-import { BannerSlide, CategoryItem, Product, StoreSettings, UserProfile } from '../types';
+import {
+  BannerSlide,
+  CategoryItem,
+  CustomerPinRequest,
+  DeliveryZone,
+  OrderHistoryItem,
+  Product,
+  StoreSettings,
+  UserProfile,
+} from '../types';
 import { formatUgx } from '../data/starterProducts';
 import {
   clearAllProducts,
   deleteBanner,
   deleteCategory,
+  deleteDeliveryZone,
   deleteProduct,
+  markPinRequestAssigned,
   saveBanner,
   saveCategory,
+  saveDeliveryZone,
   saveProduct,
   saveStoreSettings,
+  updateDeliveryZoneFee,
   updateProduct,
   uploadProductImage,
 } from '../lib/storeApi';
@@ -38,11 +55,14 @@ interface AdminDashboardProps {
   categories: CategoryItem[];
   products: Product[];
   users: UserProfile[];
+  history: OrderHistoryItem[];
+  zones: DeliveryZone[];
+  pinRequests: CustomerPinRequest[];
   settings: StoreSettings;
   onRefresh: () => Promise<void>;
 }
 
-type AdminTab = 'overview' | 'products' | 'flash' | 'banners' | 'categories' | 'settings';
+type AdminTab = 'overview' | 'products' | 'flash' | 'banners' | 'categories' | 'zones' | 'users' | 'terms' | 'settings';
 
 const PIE_COLORS = ['#0f214d', '#f95738', '#16a34a', '#fbbf24', '#6366f1', '#0ea5e9'];
 
@@ -120,11 +140,24 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
   categories,
   products,
   users,
+  history,
+  zones,
+  pinRequests,
   settings,
   onRefresh,
 }) => {
   const [tab, setTab] = useState<AdminTab>('overview');
   const [mobileNavOpen, setMobileNavOpen] = useState(false);
+  const [sidebarCollapsed, setSidebarCollapsed] = useState<boolean>(() =>
+    localStorage.getItem('magondi_sidebar_collapsed') === 'true'
+  );
+  const toggleSidebar = () => {
+    setSidebarCollapsed((prev) => {
+      const next = !prev;
+      localStorage.setItem('magondi_sidebar_collapsed', String(next));
+      return next;
+    });
+  };
   const [busy, setBusy] = useState(false);
   const [toast, setToast] = useState('');
   const [confirmClearAll, setConfirmClearAll] = useState(false);
@@ -160,6 +193,14 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
   const [catName, setCatName] = useState('');
   const [catSub, setCatSub] = useState('');
   const [catImg, setCatImg] = useState('./images/midi-dress.jpg');
+
+  // Delivery Zone form
+  const [zoneName, setZoneName] = useState('');
+  const [zoneLat, setZoneLat] = useState('0.4608');
+  const [zoneLng, setZoneLng] = useState('34.0922');
+  const [zoneRadius, setZoneRadius] = useState('5');
+  const [zoneFee, setZoneFee] = useState('5000');
+  const [pinFeeDrafts, setPinFeeDrafts] = useState<Record<string, string>>({});
 
   // Settings form
   const [settingsDraft, setSettingsDraft] = useState<StoreSettings>(settings);
@@ -294,22 +335,37 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
     { id: 'flash', label: 'Flash Deals & Timer', icon: Flame, badge: activeFlashDeals.length },
     { id: 'banners', label: 'Sliding Banners', icon: ImageIcon, badge: banners.length },
     { id: 'categories', label: 'Shop by Category', icon: Layers, badge: categories.length },
+    { id: 'zones', label: 'Shipping & Zones', icon: Truck, badge: zones.length },
+    { id: 'users', label: 'Registered Users', icon: Users, badge: users.length },
+    { id: 'terms', label: 'Terms & Conditions', icon: FileText },
     { id: 'settings', label: 'Store & Busia Info', icon: Settings },
   ];
 
-  const SidebarContent = (
+  const renderSidebar = (collapsed: boolean) => (
     <div className="flex flex-col h-full justify-between space-y-6">
       <div className="space-y-4">
-        <div className="flex items-center gap-2.5 px-2">
-          <img
-            src="./images/magondi-logo.jpg"
-            alt="Magondi Logo"
-            className="h-9 w-9 rounded-xl bg-white p-1 object-contain"
-          />
-          <div>
-            <div className="font-heading font-bold text-sm text-[#0f214d]">Magondi Admin</div>
-            <div className="text-[10px] font-semibold text-[#f95738] uppercase">Busia District</div>
+        <div className={`flex items-center ${collapsed ? 'justify-center' : 'justify-between'} gap-2 px-1`}>
+          <div className="flex items-center gap-2.5 min-w-0">
+            <img
+              src="./images/magondi-logo.jpg"
+              alt="Magondi Logo"
+              className="h-9 w-9 rounded-xl bg-white p-1 object-contain shrink-0"
+            />
+            {!collapsed && (
+              <div className="min-w-0">
+                <div className="font-heading font-bold text-sm text-[#0f214d] truncate">Magondi Admin</div>
+                <div className="text-[10px] font-semibold text-[#f95738] uppercase truncate">Busia District</div>
+              </div>
+            )}
           </div>
+          <button
+            onClick={toggleSidebar}
+            className="hidden lg:flex w-7 h-7 rounded-lg neu-btn items-center justify-center text-slate-600 cursor-pointer shrink-0"
+            title={collapsed ? 'Expand sidebar' : 'Collapse sidebar'}
+            aria-label={collapsed ? 'Expand sidebar' : 'Collapse sidebar'}
+          >
+            {collapsed ? <ChevronRight className="w-4 h-4" /> : <ChevronLeft className="w-4 h-4" />}
+          </button>
         </div>
 
         <nav className="space-y-1.5">
@@ -318,19 +374,22 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
             return (
               <button
                 key={item.id}
+                title={item.label}
                 onClick={() => {
                   setTab(item.id);
                   setMobileNavOpen(false);
                 }}
-                className={`w-full flex items-center justify-between px-3.5 py-2.5 rounded-xl text-xs font-semibold transition-all cursor-pointer ${
+                className={`w-full flex items-center ${
+                  collapsed ? 'justify-center px-2' : 'justify-between px-3.5'
+                } py-2.5 rounded-xl text-xs font-semibold transition-all cursor-pointer ${
                   active ? 'neu-btn-dark' : 'text-slate-700 hover:bg-white/50'
                 }`}
               >
                 <span className="flex items-center gap-2.5">
-                  <item.icon className="w-4 h-4" />
-                  {item.label}
+                  <item.icon className="w-4 h-4 shrink-0" />
+                  {!collapsed && <span>{item.label}</span>}
                 </span>
-                {item.badge !== undefined && (
+                {!collapsed && item.badge !== undefined && (
                   <span
                     className={`px-2 py-0.5 rounded-full text-[10px] font-bold ${
                       active ? 'bg-white/20 text-white' : 'neu-inset text-slate-700'
@@ -347,18 +406,26 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
 
       <button
         onClick={onBackToStore}
+        title="Back to Storefront"
         className="w-full py-2.5 px-3 rounded-xl neu-btn text-xs font-semibold text-[#0f214d] flex items-center justify-center gap-1.5 cursor-pointer"
       >
-        <ArrowLeft className="w-3.5 h-3.5" /> Back to Storefront
+        <ArrowLeft className="w-3.5 h-3.5 shrink-0" />
+        {!collapsed && <span>Back to Storefront</span>}
       </button>
     </div>
   );
 
   return (
     <div className="min-h-screen neu-surface flex">
-      {/* Desktop Left Sidebar */}
-      <aside className="hidden lg:block w-64 shrink-0 p-4 border-r border-slate-300/60">
-        <div className="neu-card p-4 h-[calc(100vh-2rem)] sticky top-4">{SidebarContent}</div>
+      {/* Desktop Left Sidebar (Expandable & Collapsible) */}
+      <aside
+        className={`hidden lg:block shrink-0 p-4 border-r border-slate-300/60 transition-all duration-200 ${
+          sidebarCollapsed ? 'w-24' : 'w-64'
+        }`}
+      >
+        <div className="neu-card p-3.5 h-[calc(100vh-2rem)] sticky top-4">
+          {renderSidebar(sidebarCollapsed)}
+        </div>
       </aside>
 
       {/* Mobile Sidebar Drawer */}
@@ -371,7 +438,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
             >
               <X className="w-4 h-4" />
             </button>
-            {SidebarContent}
+            {renderSidebar(false)}
           </div>
         </div>
       )}
@@ -1023,6 +1090,409 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                     </button>
                   </div>
                 ))}
+              </div>
+            </div>
+          )}
+
+          {/* SHIPPING & DELIVERY ZONES */}
+          {tab === 'zones' && (
+            <div className="grid lg:grid-cols-12 gap-6">
+              <form
+                onSubmit={async (e) => {
+                  e.preventDefault();
+                  if (!zoneName.trim()) return;
+                  setBusy(true);
+                  try {
+                    await saveDeliveryZone({
+                      name: zoneName.trim(),
+                      lat: Number(zoneLat) || 0.4608,
+                      lng: Number(zoneLng) || 34.0922,
+                      radiusKm: Math.max(0.5, Number(zoneRadius) || 5),
+                      feeUgx: Math.max(0, Number(zoneFee) || 0),
+                    });
+                    setZoneName('');
+                    await onRefresh();
+                    notify('Delivery zone added!');
+                  } finally {
+                    setBusy(false);
+                  }
+                }}
+                className="lg:col-span-5 neu-card p-5 space-y-3 h-fit"
+              >
+                <h2 className="font-heading font-bold text-base text-[#0f214d]">
+                  Add Busia Delivery Zone &amp; Fee
+                </h2>
+                <p className="text-[11px] text-slate-500">
+                  When a customer pins their location within this radius, this transport fee pops up automatically.
+                </p>
+                <input
+                  required
+                  placeholder="Area / Zone Name (e.g. Majanji Trading Centre)"
+                  value={zoneName}
+                  onChange={(e) => setZoneName(e.target.value)}
+                  className="w-full px-3.5 py-2.5 neu-inset text-xs focus:outline-none"
+                />
+                <div className="grid grid-cols-2 gap-2">
+                  <div>
+                    <label className="block text-[10px] font-semibold text-slate-600 mb-1">Center Lat</label>
+                    <input
+                      type="number"
+                      step="any"
+                      value={zoneLat}
+                      onChange={(e) => setZoneLat(e.target.value)}
+                      className="w-full px-3 py-2 neu-inset text-xs focus:outline-none"
+                    />
+                  </div>
+                  <div>
+                    <label className="block text-[10px] font-semibold text-slate-600 mb-1">Center Lng</label>
+                    <input
+                      type="number"
+                      step="any"
+                      value={zoneLng}
+                      onChange={(e) => setZoneLng(e.target.value)}
+                      className="w-full px-3 py-2 neu-inset text-xs focus:outline-none"
+                    />
+                  </div>
+                </div>
+                <div className="grid grid-cols-2 gap-2">
+                  <div>
+                    <label className="block text-[10px] font-semibold text-slate-600 mb-1">Range (km)</label>
+                    <input
+                      type="number"
+                      step="0.5"
+                      min="0.5"
+                      value={zoneRadius}
+                      onChange={(e) => setZoneRadius(e.target.value)}
+                      className="w-full px-3 py-2 neu-inset text-xs focus:outline-none"
+                    />
+                  </div>
+                  <div>
+                    <label className="block text-[10px] font-semibold text-slate-600 mb-1">Transport Fee (UGX)</label>
+                    <input
+                      type="number"
+                      min="0"
+                      value={zoneFee}
+                      onChange={(e) => setZoneFee(e.target.value)}
+                      className="w-full px-3 py-2 neu-inset text-xs focus:outline-none"
+                    />
+                  </div>
+                </div>
+                <button
+                  type="submit"
+                  disabled={busy}
+                  className="w-full py-3 rounded-xl neu-btn-dark text-xs font-semibold cursor-pointer"
+                >
+                  Save Delivery Zone
+                </button>
+              </form>
+
+              <div className="lg:col-span-7 neu-card p-5 space-y-3">
+                <h2 className="font-heading font-bold text-base text-[#0f214d]">
+                  Configured Transport Zones ({zones.length})
+                </h2>
+                {zones.map((z) => (
+                  <div key={z.id} className="neu-card-sm p-3.5 flex flex-wrap items-center justify-between gap-3">
+                    <div>
+                      <div className="font-bold text-xs sm:text-sm text-[#0f214d]">{z.name}</div>
+                      <div className="text-[11px] text-slate-500">
+                        Radius: {z.radiusKm} km • GPS: {z.lat.toFixed(4)}, {z.lng.toFixed(4)}
+                      </div>
+                    </div>
+                    <div className="flex items-center gap-2">
+                      <span className="font-extrabold text-xs text-emerald-700 bg-emerald-100 px-2.5 py-1 rounded-xl">
+                        {formatUgx(z.feeUgx)}
+                      </span>
+                      <button
+                        onClick={async () => {
+                          await updateDeliveryZoneFee(z.id, z.feeUgx + 1000);
+                          await onRefresh();
+                        }}
+                        className="px-2 py-1 rounded-lg neu-btn text-[10px] font-bold cursor-pointer"
+                        title="Increase UGX 1,000"
+                      >
+                        +1k
+                      </button>
+                      <button
+                        onClick={async () => {
+                          await updateDeliveryZoneFee(z.id, Math.max(0, z.feeUgx - 1000));
+                          await onRefresh();
+                        }}
+                        className="px-2 py-1 rounded-lg neu-btn text-[10px] font-bold cursor-pointer"
+                        title="Decrease UGX 1,000"
+                      >
+                        -1k
+                      </button>
+                      <button
+                        onClick={async () => {
+                          await deleteDeliveryZone(z.id);
+                          await onRefresh();
+                          notify('Zone deleted');
+                        }}
+                        className="p-2 rounded-xl neu-btn text-rose-600 cursor-pointer"
+                      >
+                        <Trash2 className="w-3.5 h-3.5" />
+                      </button>
+                    </div>
+                  </div>
+                ))}
+
+                {/* Saved Customer Pins & Out-of-Range Requests */}
+                <div className="pt-4 border-t border-slate-300/60 space-y-2.5">
+                  <h3 className="font-heading font-bold text-sm text-[#0f214d]">
+                    Customer Pinned Locations ({pinRequests.length})
+                  </h3>
+                  {pinRequests.length === 0 ? (
+                    <div className="neu-inset p-4 text-xs text-slate-500">
+                      Customer delivery pins will appear here so you can assign transport fees in one click.
+                    </div>
+                  ) : (
+                    pinRequests.map((req) => (
+                      <div key={req.id} className="neu-card-sm p-3 flex flex-wrap items-center justify-between gap-2 text-xs">
+                        <div className="min-w-0">
+                          <div className="font-bold text-slate-900 flex items-center gap-2">
+                            <span>{req.label}</span>
+                            {!req.inRange && !req.assigned && (
+                              <span className="px-2 py-0.5 rounded-full bg-rose-100 text-rose-700 text-[10px] font-bold">
+                                Needs Fee
+                              </span>
+                            )}
+                          </div>
+                          <div className="text-[11px] text-slate-500">
+                            {req.customerName} ({req.customerPhone}) • {req.lat.toFixed(4)}, {req.lng.toFixed(4)}
+                          </div>
+                        </div>
+                        <div className="flex flex-wrap items-center gap-2">
+                          <a
+                            href={req.mapUrl}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            className="px-2.5 py-1.5 rounded-xl neu-btn text-[11px] font-semibold text-[#0f214d]"
+                          >
+                            Map
+                          </a>
+                          <input
+                            type="number"
+                            min="0"
+                            placeholder="Fee UGX"
+                            value={pinFeeDrafts[req.id] ?? '5000'}
+                            onChange={(e) =>
+                              setPinFeeDrafts({ ...pinFeeDrafts, [req.id]: e.target.value })
+                            }
+                            className="w-24 px-2.5 py-1.5 neu-inset text-[11px] focus:outline-none"
+                          />
+                          <button
+                            onClick={async () => {
+                              const fee = Math.max(0, Number(pinFeeDrafts[req.id] ?? '5000') || 0);
+                              setBusy(true);
+                              try {
+                                await saveDeliveryZone({
+                                  name: req.label,
+                                  lat: req.lat,
+                                  lng: req.lng,
+                                  radiusKm: 4,
+                                  feeUgx: fee,
+                                });
+                                await markPinRequestAssigned(req.id);
+                                await onRefresh();
+                                notify(`Saved "${req.label}" at ${formatUgx(fee)}!`);
+                              } finally {
+                                setBusy(false);
+                              }
+                            }}
+                            className="px-3 py-1.5 rounded-xl neu-btn-dark text-[11px] font-semibold cursor-pointer"
+                          >
+                            Save Fee
+                          </button>
+                        </div>
+                      </div>
+                    ))
+                  )}
+                </div>
+              </div>
+            </div>
+          )}
+
+          {/* REGISTERED USERS & CUSTOMER HISTORY */}
+          {tab === 'users' && (
+            <div className="space-y-6">
+              <div className="neu-card p-5 space-y-4">
+                <div>
+                  <h2 className="font-heading font-bold text-base text-[#0f214d]">
+                    Registered Users ({users.length})
+                  </h2>
+                  <p className="text-xs text-slate-500">
+                    Customers and admins who have signed in to Magondi Online Sales
+                  </p>
+                </div>
+
+                {users.length === 0 ? (
+                  <div className="neu-inset p-8 text-center text-xs text-slate-500">
+                    No registered users recorded yet.
+                  </div>
+                ) : (
+                  <div className="space-y-2.5">
+                    {users.map((u) => (
+                      <div
+                        key={u.id}
+                        className="neu-card-sm p-3.5 flex flex-wrap items-center justify-between gap-3"
+                      >
+                        <div className="min-w-0">
+                          <div className="font-semibold text-xs sm:text-sm text-slate-900 truncate">
+                            {u.name || 'Unnamed User'}
+                          </div>
+                          <div className="text-[11px] text-slate-500 truncate">
+                            {u.email} {u.phone ? `• ${u.phone}` : ''}
+                          </div>
+                        </div>
+                        <div className="flex items-center gap-2 shrink-0">
+                          <span
+                            className={`px-2.5 py-0.5 rounded-full text-[10px] font-bold uppercase ${
+                              u.role === 'admin'
+                                ? 'bg-[#0f214d] text-white'
+                                : 'bg-emerald-100 text-emerald-800'
+                            }`}
+                          >
+                            {u.role}
+                          </span>
+                          <span className="text-[10px] text-slate-400">
+                            {u.createdAt ? new Date(u.createdAt).toLocaleDateString() : ''}
+                          </span>
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                )}
+              </div>
+
+              <div className="neu-card p-5 space-y-4">
+                <div>
+                  <h2 className="font-heading font-bold text-base text-[#0f214d]">
+                    Customer Order History &amp; Saved Locations ({history.length})
+                  </h2>
+                  <p className="text-xs text-slate-500">
+                    Records what each customer requested on WhatsApp and their delivery pin
+                  </p>
+                </div>
+
+                {history.length === 0 ? (
+                  <div className="neu-inset p-8 text-center text-xs text-slate-500">
+                    No customer history recorded yet.
+                  </div>
+                ) : (
+                  <div className="space-y-2.5">
+                    {history.map((h) => (
+                      <div key={h.id} className="neu-card-sm p-3.5 space-y-1.5 text-xs">
+                        <div className="flex flex-wrap items-center justify-between gap-2">
+                          <span className="font-bold text-[#0f214d]">
+                            {h.customerName} ({h.customerPhone})
+                          </span>
+                          <span className="font-extrabold text-emerald-700">
+                            {formatUgx(h.totalUgx)}
+                          </span>
+                        </div>
+                        <div className="text-slate-700">{h.itemsSummary}</div>
+                        <div className="flex flex-wrap items-center justify-between gap-2 text-[11px] text-slate-500">
+                          <span>Location: {h.deliveryLocation}</span>
+                          {h.mapUrl && (
+                            <a
+                              href={h.mapUrl}
+                              target="_blank"
+                              rel="noopener noreferrer"
+                              className="text-[#f95738] font-bold hover:underline"
+                            >
+                              Open Saved Map Pin →
+                            </a>
+                          )}
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                )}
+              </div>
+            </div>
+          )}
+
+          {/* TERMS & CONDITIONS TAB */}
+          {tab === 'terms' && (
+            <div className="grid lg:grid-cols-12 gap-6">
+              <form
+                onSubmit={async (e) => {
+                  e.preventDefault();
+                  setBusy(true);
+                  await saveStoreSettings(settingsDraft);
+                  await onRefresh();
+                  setBusy(false);
+                  notify('Terms & Conditions published!');
+                }}
+                className="lg:col-span-7 neu-card p-5 space-y-4"
+              >
+                <div>
+                  <h2 className="font-heading font-bold text-base text-[#0f214d]">
+                    Terms &amp; Conditions Editor
+                  </h2>
+                  <p className="text-xs text-slate-500">
+                    Write your own rules for delivery, returns, and WhatsApp payments in Busia District
+                  </p>
+                </div>
+
+                <div className="flex flex-wrap gap-2">
+                  {[
+                    {
+                      label: '+ Delivery Policy',
+                      text: '\n• Delivery within Busia Town takes 1–3 hours after WhatsApp confirmation.',
+                    },
+                    {
+                      label: '+ Returns & Exchanges',
+                      text: '\n• Items can be exchanged within 48 hours if unworn with tags attached.',
+                    },
+                    {
+                      label: '+ Payment Rules',
+                      text: '\n• Pay via Cash on Delivery or MTN/Airtel Mobile Money upon inspection.',
+                    },
+                  ].map((tpl) => (
+                    <button
+                      key={tpl.label}
+                      type="button"
+                      onClick={() =>
+                        setSettingsDraft({
+                          ...settingsDraft,
+                          termsText: (settingsDraft.termsText + tpl.text).trim(),
+                        })
+                      }
+                      className="px-3 py-1.5 rounded-xl neu-btn text-[11px] font-semibold text-[#0f214d] cursor-pointer"
+                    >
+                      {tpl.label}
+                    </button>
+                  ))}
+                </div>
+
+                <textarea
+                  rows={9}
+                  value={settingsDraft.termsText}
+                  onChange={(e) => setSettingsDraft({ ...settingsDraft, termsText: e.target.value })}
+                  placeholder="Enter your store Terms & Conditions..."
+                  className="w-full px-4 py-3 neu-inset text-xs leading-relaxed focus:outline-none"
+                />
+
+                <button
+                  type="submit"
+                  disabled={busy}
+                  className="px-6 py-3 rounded-xl neu-btn-dark text-xs font-semibold cursor-pointer"
+                >
+                  Save &amp; Publish Terms
+                </button>
+              </form>
+
+              <div className="lg:col-span-5 neu-card p-5 space-y-3 h-fit">
+                <div className="text-xs font-bold uppercase tracking-wider text-[#f95738]">
+                  Live Customer Preview
+                </div>
+                <h3 className="font-heading font-bold text-base text-[#0f214d]">
+                  Terms &amp; Conditions — {settingsDraft.storeName}
+                </h3>
+                <div className="neu-inset p-4 text-xs text-slate-700 leading-relaxed whitespace-pre-line">
+                  {settingsDraft.termsText || 'No terms added yet.'}
+                </div>
               </div>
             </div>
           )}

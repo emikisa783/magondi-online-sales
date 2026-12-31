@@ -1,13 +1,15 @@
-import React, { useState } from 'react';
-import { LayoutDashboard, LogOut, Mail, ShieldCheck, User, X } from 'lucide-react';
-import { UserProfile } from '../types';
+import React, { useEffect, useState } from 'react';
+import { Camera, CheckCircle2, LayoutDashboard, LogOut, Mail, ShieldCheck, User, X } from 'lucide-react';
+import { OrderHistoryItem, UserProfile } from '../types';
 import { isSupabaseConfigured, supabase } from '../lib/supabase';
-import { registerUserLocal } from '../lib/storeApi';
+import { formatUgx } from '../data/starterProducts';
+import { registerUserLocal, updateUserProfile, uploadProductImage } from '../lib/storeApi';
 
 interface AuthModalProps {
   open: boolean;
   onClose: () => void;
   user: UserProfile | null;
+  history: OrderHistoryItem[];
   onSetUser: (profile: UserProfile | null) => void;
   onOpenAdmin: () => void;
 }
@@ -16,6 +18,7 @@ export const AuthModal: React.FC<AuthModalProps> = ({
   open,
   onClose,
   user,
+  history,
   onSetUser,
   onOpenAdmin,
 }) => {
@@ -26,6 +29,23 @@ export const AuthModal: React.FC<AuthModalProps> = ({
   const [password, setPassword] = useState('');
   const [error, setError] = useState('');
   const [loading, setLoading] = useState(false);
+
+  // Edit profile state
+  const [editName, setEditName] = useState(user?.name ?? '');
+  const [editPhone, setEditPhone] = useState(user?.phone ?? '');
+  const [editNotes, setEditNotes] = useState(user?.savedNotes ?? '');
+  const [editAvatar, setEditAvatar] = useState(user?.avatarUrl ?? '');
+  const [uploadingAvatar, setUploadingAvatar] = useState(false);
+  const [profileSaved, setProfileSaved] = useState(false);
+
+  useEffect(() => {
+    if (user) {
+      setEditName(user.name);
+      setEditPhone(user.phone);
+      setEditNotes(user.savedNotes ?? '');
+      setEditAvatar(user.avatarUrl ?? '');
+    }
+  }, [user]);
 
   if (!open) return null;
 
@@ -59,7 +79,12 @@ export const AuthModal: React.FC<AuthModalProps> = ({
             },
           });
           if (signUpErr) throw signUpErr;
-          if (data.user) {
+          if (data.user && !data.session) {
+            setError('Account created! Please check your email inbox to confirm, then Sign In.');
+            setMode('signin');
+            return;
+          }
+          if (data.user && data.session) {
             await supabase.from('profiles').upsert({
               id: data.user.id,
               full_name: name.trim(),
@@ -117,11 +142,17 @@ export const AuthModal: React.FC<AuthModalProps> = ({
       const matched = existingUsers.find(
         (u) => u.email.toLowerCase() === email.trim().toLowerCase()
       );
-      if (mode === 'signin' && matched) {
+      if (mode === 'signin') {
+        if (!matched) {
+          throw new Error('No account found with this email. Please Sign Up first.');
+        }
         onSetUser(matched);
         onClose();
         if (matched.role === 'admin') onOpenAdmin();
         return;
+      }
+      if (matched) {
+        throw new Error('An account with this email already exists. Please Sign In instead.');
       }
       const role: UserProfile['role'] =
         existingUsers.length === 0 ? 'admin' : 'customer';
@@ -163,15 +194,19 @@ export const AuthModal: React.FC<AuthModalProps> = ({
         </button>
 
         {user ? (
-          <div className="space-y-4">
+          <div className="space-y-4 max-h-[82vh] overflow-y-auto pr-1">
             <div className="flex items-center gap-3">
-              <div className="w-12 h-12 rounded-2xl neu-inset flex items-center justify-center text-[#0f214d]">
-                <User className="w-6 h-6" />
+              <div className="w-12 h-12 rounded-2xl neu-inset flex items-center justify-center text-[#0f214d] overflow-hidden shrink-0">
+                {user.avatarUrl ? (
+                  <img src={user.avatarUrl} alt={user.name} className="w-full h-full object-cover" />
+                ) : (
+                  <User className="w-6 h-6" />
+                )}
               </div>
               <div>
                 <h3 className="font-heading font-bold text-lg text-[#0f214d]">{user.name}</h3>
                 <p className="text-xs text-slate-500">
-                  {user.email} {user.phone ? `• ${user.phone}` : ''}
+                  {user.email} • <span className="uppercase font-semibold">{user.role}</span>
                 </p>
               </div>
             </div>
@@ -187,6 +222,108 @@ export const AuthModal: React.FC<AuthModalProps> = ({
                 <LayoutDashboard className="w-4 h-4" />
                 Open Store Dashboard
               </button>
+            )}
+
+            {/* Edit Profile Form */}
+            <form
+              onSubmit={async (e) => {
+                e.preventDefault();
+                setLoading(true);
+                try {
+                  const updated: UserProfile = {
+                    ...user,
+                    name: editName.trim() || user.name,
+                    phone: editPhone.trim(),
+                    savedNotes: editNotes.trim(),
+                    avatarUrl: editAvatar.trim(),
+                  };
+                  await updateUserProfile(updated);
+                  onSetUser(updated);
+                  setProfileSaved(true);
+                  setTimeout(() => setProfileSaved(false), 2500);
+                } finally {
+                  setLoading(false);
+                }
+              }}
+              className="neu-inset p-3.5 space-y-2.5"
+            >
+              <div className="flex items-center justify-between">
+                <div className="text-xs font-bold text-[#0f214d]">Edit Profile</div>
+                <label className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-white text-[11px] font-semibold text-[#0f214d] shadow-sm cursor-pointer">
+                  <Camera className="w-3.5 h-3.5 text-[#f95738]" />
+                  {uploadingAvatar ? 'Uploading...' : 'Change Photo'}
+                  <input
+                    type="file"
+                    accept="image/*"
+                    className="hidden"
+                    onChange={async (e) => {
+                      const file = e.target.files?.[0];
+                      if (!file) return;
+                      setUploadingAvatar(true);
+                      try {
+                        const url = await uploadProductImage(file);
+                        setEditAvatar(url);
+                      } catch (err) {
+                        setError(err instanceof Error ? err.message : 'Photo upload failed');
+                      } finally {
+                        setUploadingAvatar(false);
+                      }
+                    }}
+                  />
+                </label>
+              </div>
+              <input
+                required
+                placeholder="Full Name"
+                value={editName}
+                onChange={(e) => setEditName(e.target.value)}
+                className="w-full px-3 py-2 rounded-xl bg-white/80 text-xs focus:outline-none"
+              />
+              <input
+                placeholder="Phone Number (e.g. 077...)"
+                value={editPhone}
+                onChange={(e) => setEditPhone(e.target.value)}
+                className="w-full px-3 py-2 rounded-xl bg-white/80 text-xs focus:outline-none"
+              />
+              <input
+                placeholder="Default Delivery Landmark (Busia)"
+                value={editNotes}
+                onChange={(e) => setEditNotes(e.target.value)}
+                className="w-full px-3 py-2 rounded-xl bg-white/80 text-xs focus:outline-none"
+              />
+              <button
+                type="submit"
+                disabled={loading}
+                className="w-full py-2 rounded-xl neu-btn text-xs font-semibold text-[#0f214d] cursor-pointer flex items-center justify-center gap-1.5"
+              >
+                {profileSaved ? (
+                  <>
+                    <CheckCircle2 className="w-3.5 h-3.5 text-emerald-600" /> Profile Saved!
+                  </>
+                ) : (
+                  'Save Profile Changes'
+                )}
+              </button>
+            </form>
+
+            {/* User Past Order History */}
+            {history.length > 0 && (
+              <div className="space-y-2">
+                <div className="text-[11px] font-bold uppercase tracking-wider text-slate-500">
+                  Your Recent WhatsApp History ({history.length})
+                </div>
+                <div className="space-y-2 max-h-36 overflow-y-auto">
+                  {history.slice(0, 5).map((h) => (
+                    <div key={h.id} className="neu-card-sm p-2.5 text-[11px] space-y-0.5">
+                      <div className="font-semibold text-slate-800 truncate">{h.itemsSummary}</div>
+                      <div className="flex justify-between text-slate-500">
+                        <span>{formatUgx(h.totalUgx)}</span>
+                        <span>{new Date(h.createdAt).toLocaleDateString()}</span>
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              </div>
             )}
 
             <button
