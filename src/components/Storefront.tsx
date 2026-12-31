@@ -3,6 +3,7 @@ import {
   ArrowLeft,
   ArrowRight,
   Clock,
+  Download,
   Flame,
   Heart,
   Home,
@@ -105,6 +106,37 @@ export const Storefront: React.FC<StorefrontProps> = ({
   const [showSizeGuide, setShowSizeGuide] = useState(false);
   const [selSize, setSelSize] = useState('');
   const [selColor, setSelColor] = useState('');
+  const [installPrompt, setInstallPrompt] = useState<{
+    prompt: () => Promise<void>;
+    userChoice: Promise<{ outcome: string }>;
+  } | null>(null);
+  const [installHint, setInstallHint] = useState('');
+
+  useEffect(() => {
+    const handler = (e: Event) => {
+      e.preventDefault();
+      setInstallPrompt(
+        e as unknown as {
+          prompt: () => Promise<void>;
+          userChoice: Promise<{ outcome: string }>;
+        }
+      );
+    };
+    window.addEventListener('beforeinstallprompt', handler);
+    return () => window.removeEventListener('beforeinstallprompt', handler);
+  }, []);
+
+  const handleDownloadApp = async () => {
+    if (installPrompt) {
+      await installPrompt.prompt();
+      await installPrompt.userChoice;
+      setInstallPrompt(null);
+      return;
+    }
+    setInstallHint(
+      'On iPhone/Safari: tap Share (↑) then "Add to Home Screen". On Chrome/Android: tap Menu (⋮) → "Install app".'
+    );
+  };
 
   // Auto-advance sliding banner
   useEffect(() => {
@@ -232,7 +264,7 @@ export const Storefront: React.FC<StorefrontProps> = ({
     : [];
 
   return (
-    <div className="min-h-screen neu-surface text-slate-900 pb-20 md:pb-0">
+    <div className="min-h-screen w-full overflow-x-hidden neu-surface text-slate-900 pb-20 md:pb-0">
       {/* Top Delivery Strip */}
       <div className="bg-[#0f214d] text-white text-[11px] sm:text-xs py-2 px-4 text-center font-medium">
         <span className="inline-flex items-center gap-1.5">
@@ -336,9 +368,9 @@ export const Storefront: React.FC<StorefrontProps> = ({
             style={{ background: 'linear-gradient(135deg, #0f214d 0%, #152e6e 55%, #1e408f 100%)' }}
             className="max-w-7xl mx-auto rounded-3xl shadow-2xl overflow-hidden text-white p-5 sm:p-10 relative"
           >
-            <div className="grid lg:grid-cols-12 gap-6 sm:gap-10 items-center">
+            <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 sm:gap-10 items-center">
               {/* Left: Words & CTAs */}
-              <div className="lg:col-span-6 space-y-4 z-10">
+              <div className="lg:col-span-6 min-w-0 space-y-4 z-10">
                 <span className="inline-block px-3.5 py-1 rounded-full bg-[#f95738] text-[11px] font-bold uppercase tracking-wider shadow">
                   {activeSlide.badge}
                 </span>
@@ -400,7 +432,7 @@ export const Storefront: React.FC<StorefrontProps> = ({
               </div>
 
               {/* Right: Clear Product Showcase in Motion (NOT in background) */}
-              <div className="lg:col-span-6 flex justify-center">
+              <div className="lg:col-span-6 min-w-0 flex justify-center">
                 <div className="animate-float-slow w-full max-w-sm sm:max-w-md bg-white rounded-3xl p-3 sm:p-4 shadow-2xl border border-white/80 text-slate-900">
                   <div className="rounded-2xl overflow-hidden bg-slate-100 h-60 sm:h-80">
                     <img
@@ -636,7 +668,7 @@ export const Storefront: React.FC<StorefrontProps> = ({
               <p className="text-xs text-slate-500">Try clearing your filters or search query.</p>
             </div>
           ) : (
-            <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-3.5 sm:gap-6">
+            <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-3 sm:gap-6">
               {filtered.map((product) => {
                 const isSaved = wishlist.includes(product.id);
                 const onSale = Boolean(
@@ -652,7 +684,7 @@ export const Storefront: React.FC<StorefrontProps> = ({
                 const outOfStock = product.stockQuantity <= 0;
 
                 return (
-                  <div key={product.id} className="neu-card p-3 sm:p-4 flex flex-col justify-between gap-3">
+                  <div key={product.id} className="neu-card min-w-0 p-2.5 sm:p-4 flex flex-col justify-between gap-2.5 sm:gap-3">
                     <div>
                       <div className="relative neu-photo-mat p-1.5 overflow-hidden group">
                         <img
@@ -714,7 +746,7 @@ export const Storefront: React.FC<StorefrontProps> = ({
                       </div>
                     </div>
 
-                    <div className="flex gap-2 pt-1">
+                    <div className="flex gap-1.5 pt-1">
                       <button
                         disabled={outOfStock}
                         onClick={() =>
@@ -724,13 +756,13 @@ export const Storefront: React.FC<StorefrontProps> = ({
                             product.colors[0] || 'Default'
                           )
                         }
-                        className="flex-1 py-2.5 rounded-xl neu-btn-dark disabled:opacity-40 text-[11px] sm:text-xs font-semibold cursor-pointer"
+                        className="flex-1 min-w-0 py-2 rounded-xl neu-btn-dark disabled:opacity-40 text-[10px] sm:text-xs font-semibold cursor-pointer truncate px-1.5"
                       >
                         Add to Bag
                       </button>
                       <button
                         onClick={() => openDetail(product)}
-                        className="px-2.5 py-2.5 rounded-xl neu-btn text-[11px] font-semibold text-slate-700 cursor-pointer"
+                        className="px-2 sm:px-2.5 py-2 rounded-xl neu-btn text-[10px] sm:text-xs font-semibold text-slate-700 cursor-pointer shrink-0"
                       >
                         Details
                       </button>
@@ -807,6 +839,15 @@ export const Storefront: React.FC<StorefrontProps> = ({
             <div className="inline-flex items-center gap-1.5 text-emerald-300 pt-1">
               <Truck className="w-4 h-4" /> Busia District Same-Day Delivery
             </div>
+            <button
+              onClick={handleDownloadApp}
+              className="mt-2 inline-flex items-center gap-2 px-4 py-2 rounded-xl bg-[#f95738] hover:bg-[#e0482b] text-white font-bold text-xs shadow cursor-pointer"
+            >
+              <Download className="w-4 h-4" /> Download App
+            </button>
+            {installHint && (
+              <p className="text-[11px] text-amber-200 leading-relaxed pt-1">{installHint}</p>
+            )}
           </div>
         </div>
 

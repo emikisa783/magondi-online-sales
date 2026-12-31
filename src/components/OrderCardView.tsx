@@ -62,7 +62,7 @@ export const OrderCardView: React.FC<OrderCardViewProps> = ({
   onBackToStore,
 }) => {
   return (
-    <div className="min-h-screen neu-surface py-6 px-3 sm:px-6 flex items-center justify-center">
+    <div className="min-h-screen w-full overflow-x-hidden neu-surface py-6 px-3 sm:px-6 flex items-center justify-center">
       <div className="max-w-lg w-full neu-card p-5 sm:p-7 space-y-5">
         {/* Header */}
         <div className="flex items-center justify-between gap-3 pb-4 border-b border-slate-300/60">

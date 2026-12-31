@@ -416,7 +416,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
   );
 
   return (
-    <div className="min-h-screen neu-surface flex">
+    <div className="min-h-screen w-full overflow-x-hidden neu-surface flex">
       {/* Desktop Left Sidebar (Expandable & Collapsible) */}
       <aside
         className={`hidden lg:block shrink-0 p-4 border-r border-slate-300/60 transition-all duration-200 ${

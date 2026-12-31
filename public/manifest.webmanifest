@@ -1,0 +1,23 @@
+{
+  "name": "Magondi Online Sales",
+  "short_name": "Magondi",
+  "description": "Fashion, Footwear & Lifestyle Store in Busia District, Uganda",
+  "start_url": "/",
+  "display": "standalone",
+  "background_color": "#eef1f6",
+  "theme_color": "#0f214d",
+  "icons": [
+    {
+      "src": "/images/magondi-logo.jpg",
+      "sizes": "192x192",
+      "type": "image/jpeg",
+      "purpose": "any"
+    },
+    {
+      "src": "/images/magondi-logo.jpg",
+      "sizes": "512x512",
+      "type": "image/jpeg",
+      "purpose": "any"
+    }
+  ]
+}
