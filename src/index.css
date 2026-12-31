@@ -1,0 +1,121 @@
+@import "tailwindcss";
+
+@layer base {
+  body {
+    font-family: 'Inter', system-ui, -apple-system, sans-serif;
+    background-color: #eef1f6;
+    color: #0f172a;
+  }
+  h1, h2, h3, h4, .font-heading {
+    font-family: 'Plus Jakarta Sans', 'Inter', system-ui, sans-serif;
+  }
+  .font-editorial {
+    font-family: 'Playfair Display', Georgia, serif;
+  }
+}
+
+/* Hybrid Luxury Soft-UI (Neumorphism + Crisp Editorial Contrast) */
+.neu-surface {
+  background-color: #eef1f6;
+}
+
+.neu-card {
+  background: #eef1f6;
+  box-shadow: 9px 9px 20px #cfd5e0, -9px -9px 20px #ffffff;
+  border-radius: 24px;
+  border: 1px solid rgba(255, 255, 255, 0.72);
+}
+
+.neu-card-sm {
+  background: #eef1f6;
+  box-shadow: 5px 5px 12px #cfd5e0, -5px -5px 12px #ffffff;
+  border-radius: 16px;
+  border: 1px solid rgba(255, 255, 255, 0.72);
+}
+
+.neu-inset {
+  background: #e8ecf3;
+  box-shadow: inset 4px 4px 9px #cdd3de, inset -4px -4px 9px #ffffff;
+  border-radius: 14px;
+  border: 1px solid rgba(255, 255, 255, 0.4);
+}
+
+.neu-photo-mat {
+  background: #ffffff;
+  box-shadow: inset 2px 2px 6px #dce1ea, 4px 4px 12px #d2d8e3;
+  border-radius: 18px;
+}
+
+.neu-btn {
+  background: #eef1f6;
+  box-shadow: 5px 5px 11px #cfd5e0, -5px -5px 11px #ffffff;
+  border: 1px solid rgba(255, 255, 255, 0.75);
+  transition: all 0.18s ease;
+}
+
+.neu-btn:hover {
+  box-shadow: 7px 7px 14px #c7ceda, -7px -7px 14px #ffffff;
+  transform: translateY(-1px);
+}
+
+.neu-btn:active {
+  box-shadow: inset 3px 3px 7px #cfd5e0, inset -3px -3px 7px #ffffff;
+  transform: translateY(0);
+}
+
+.neu-btn-dark {
+  background: linear-gradient(135deg, #0f214d 0%, #1a3370 100%);
+  box-shadow: 6px 6px 14px #bec6d4, -4px -4px 12px #ffffff;
+  color: #ffffff;
+  transition: all 0.18s ease;
+}
+
+.neu-btn-dark:hover {
+  filter: brightness(1.1);
+  transform: translateY(-1px);
+}
+
+.neu-btn-coral {
+  background: linear-gradient(135deg, #f95738 0%, #e03e1f 100%);
+  box-shadow: 6px 6px 14px #c8b6b4, -4px -4px 12px #ffffff;
+  color: #ffffff;
+  transition: all 0.18s ease;
+}
+
+.neu-btn-coral:hover {
+  filter: brightness(1.06);
+  transform: translateY(-1px);
+}
+
+.neu-btn-whatsapp {
+  background: linear-gradient(135deg, #16a34a 0%, #15803d 100%);
+  box-shadow: 6px 6px 14px #b8c4d2, -4px -4px 12px #ffffff;
+  color: #ffffff;
+  transition: all 0.18s ease;
+}
+
+.neu-btn-whatsapp:hover {
+  filter: brightness(1.06);
+  transform: translateY(-1px);
+}
+
+.no-scrollbar::-webkit-scrollbar {
+  display: none;
+}
+.no-scrollbar {
+  -ms-overflow-style: none;
+  scrollbar-width: none;
+}
+
+@keyframes floatSlow {
+  0%, 100% {
+    transform: translateY(0px);
+  }
+  50% {
+    transform: translateY(-8px);
+  }
+}
+
+.animate-float-slow {
+  animation: floatSlow 4.5s ease-in-out infinite;
+}
