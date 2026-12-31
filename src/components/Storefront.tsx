@@ -302,7 +302,10 @@ export const Storefront: React.FC<StorefrontProps> = ({
       {/* Dynamic Sliding Hero Banner (Words Left, Clear Product Right, In Motion) */}
       {activeSlide && (
         <section className="px-3 sm:px-6 pt-3 pb-7">
-          <div className="max-w-7xl mx-auto neu-card overflow-hidden bg-gradient-to-br from-[#0f214d] via-[#13295f] to-[#1a3678] text-white p-5 sm:p-10 relative">
+          <div
+            style={{ background: 'linear-gradient(135deg, #0f214d 0%, #152e6e 55%, #1e408f 100%)' }}
+            className="max-w-7xl mx-auto rounded-3xl shadow-2xl overflow-hidden text-white p-5 sm:p-10 relative"
+          >
             <div className="grid lg:grid-cols-12 gap-6 sm:gap-10 items-center">
               {/* Left: Words & CTAs */}
               <div className="lg:col-span-6 space-y-4 z-10">

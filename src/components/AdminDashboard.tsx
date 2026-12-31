@@ -44,6 +44,76 @@ interface AdminDashboardProps {
 
 type AdminTab = 'overview' | 'products' | 'flash' | 'banners' | 'categories' | 'settings';
 
+const PIE_COLORS = ['#0f214d', '#f95738', '#16a34a', '#fbbf24', '#6366f1', '#0ea5e9'];
+
+interface PieSlice {
+  label: string;
+  value: number;
+  color: string;
+}
+
+const DonutChart: React.FC<{ title: string; subtitle: string; slices: PieSlice[]; centerLabel: string }> = ({
+  title,
+  subtitle,
+  slices,
+  centerLabel,
+}) => {
+  const total = slices.reduce((s, d) => s + d.value, 0);
+  let cumulative = 0;
+
+  const gradientStops =
+    total === 0
+      ? '#cbd5e1 0% 100%'
+      : slices
+          .map((slice) => {
+            const start = (cumulative / total) * 100;
+            cumulative += slice.value;
+            const end = (cumulative / total) * 100;
+            return `${slice.color} ${start.toFixed(1)}% ${end.toFixed(1)}%`;
+          })
+          .join(', ');
+
+  return (
+    <div className="neu-card p-5 space-y-4">
+      <div>
+        <h3 className="font-heading font-bold text-sm sm:text-base text-[#0f214d]">{title}</h3>
+        <p className="text-[11px] text-slate-500">{subtitle}</p>
+      </div>
+      <div className="flex flex-col sm:flex-row items-center gap-5">
+        <div
+          className="relative w-36 h-36 rounded-full shrink-0 shadow-inner flex items-center justify-center"
+          style={{ background: `conic-gradient(${gradientStops})` }}
+        >
+          <div className="w-20 h-20 rounded-full neu-surface flex flex-col items-center justify-center shadow">
+            <span className="font-heading font-extrabold text-base text-[#0f214d]">{total}</span>
+            <span className="text-[10px] font-semibold text-slate-500">{centerLabel}</span>
+          </div>
+        </div>
+
+        <div className="flex-1 w-full space-y-2">
+          {slices.map((s) => {
+            const pct = total > 0 ? Math.round((s.value / total) * 100) : 0;
+            return (
+              <div key={s.label} className="flex items-center justify-between text-xs">
+                <span className="flex items-center gap-2 text-slate-700 font-medium truncate">
+                  <span
+                    className="w-2.5 h-2.5 rounded-full shrink-0"
+                    style={{ backgroundColor: s.color }}
+                  />
+                  {s.label}
+                </span>
+                <span className="font-bold text-[#0f214d] shrink-0">
+                  {s.value} ({pct}%)
+                </span>
+              </div>
+            );
+          })}
+        </div>
+      </div>
+    </div>
+  );
+};
+
 export const AdminDashboard: React.FC<AdminDashboardProps> = ({
   onBackToStore,
   banners,
@@ -391,6 +461,49 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                   </div>
                   <div className="text-[11px] text-slate-500 mt-0.5">Homepage sections</div>
                 </div>
+              </div>
+
+              {/* Pie Charts Analytics */}
+              <div className="grid md:grid-cols-2 gap-5">
+                <DonutChart
+                  title="Stock Units by Category"
+                  subtitle="Distribution of remaining items across your store"
+                  centerLabel="Units"
+                  slices={categories.map((cat, idx) => ({
+                    label: cat.name,
+                    value: products
+                      .filter((p) => p.category === cat.name)
+                      .reduce((s, p) => s + p.stockQuantity, 0),
+                    color: PIE_COLORS[idx % PIE_COLORS.length],
+                  }))}
+                />
+                <DonutChart
+                  title="Inventory Health & Promotions"
+                  subtitle="Stock status and active discounted items"
+                  centerLabel="Products"
+                  slices={[
+                    {
+                      label: 'Healthy Stock (>5)',
+                      value: products.filter((p) => p.stockQuantity > 5).length,
+                      color: '#16a34a',
+                    },
+                    {
+                      label: 'Low Stock (1–5)',
+                      value: products.filter((p) => p.stockQuantity > 0 && p.stockQuantity <= 5).length,
+                      color: '#fbbf24',
+                    },
+                    {
+                      label: 'Out of Stock (0)',
+                      value: products.filter((p) => p.stockQuantity === 0).length,
+                      color: '#f95738',
+                    },
+                    {
+                      label: 'On Sale / Flash Deal',
+                      value: products.filter((p) => Boolean(p.salePriceUgx && p.salePriceUgx < p.priceUgx)).length,
+                      color: '#0f214d',
+                    },
+                  ]}
+                />
               </div>
 
               {/* Quick Stock Control */}
