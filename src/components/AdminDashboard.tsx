@@ -70,7 +70,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
   const [colorsText, setColorsText] = useState('Black, White');
   const [isTrending, setIsTrending] = useState(true);
   const [description, setDescription] = useState('');
-  const [imageUrl, setImageUrl] = useState('/images/bomber-jacket.jpg');
+  const [imageUrl, setImageUrl] = useState('./images/bomber-jacket.jpg');
   const [galleryText, setGalleryText] = useState('');
 
   // Flash deal form
@@ -82,14 +82,14 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
   const [slideBadge, setSlideBadge] = useState('NEW ARRIVALS');
   const [slideTitle, setSlideTitle] = useState('');
   const [slideSubtitle, setSlideSubtitle] = useState('');
-  const [slideImg, setSlideImg] = useState('/images/bomber-jacket.jpg');
+  const [slideImg, setSlideImg] = useState('./images/bomber-jacket.jpg');
   const [slideCta, setSlideCta] = useState('Shop Now');
   const [slideCat, setSlideCat] = useState('All');
 
   // Category form
   const [catName, setCatName] = useState('');
   const [catSub, setCatSub] = useState('');
-  const [catImg, setCatImg] = useState('/images/midi-dress.jpg');
+  const [catImg, setCatImg] = useState('./images/midi-dress.jpg');
 
   // Settings form
   const [settingsDraft, setSettingsDraft] = useState<StoreSettings>(settings);
@@ -145,8 +145,8 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
         isTrending,
         sizes: sizesText.split(',').map((s) => s.trim()).filter(Boolean),
         colors: colorsText.split(',').map((c) => c.trim()).filter(Boolean),
-        imageUrl: imageUrl.trim() || '/images/bomber-jacket.jpg',
-        galleryImages: [imageUrl.trim() || '/images/bomber-jacket.jpg', ...extras],
+        imageUrl: imageUrl.trim() || './images/bomber-jacket.jpg',
+        galleryImages: [imageUrl.trim() || './images/bomber-jacket.jpg', ...extras],
       });
       setTitle('');
       setPriceUgx('');
@@ -186,7 +186,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
         badge: slideBadge.trim() || 'FEATURED',
         title: slideTitle.trim(),
         subtitle: slideSubtitle.trim(),
-        imageUrl: slideImg.trim() || '/images/bomber-jacket.jpg',
+        imageUrl: slideImg.trim() || './images/bomber-jacket.jpg',
         ctaLabel: slideCta.trim() || 'Shop Now',
         targetCategory: slideCat,
       });
@@ -207,7 +207,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
       await saveCategory({
         name: catName.trim(),
         subtitle: catSub.trim() || 'Shop Collection',
-        imageUrl: catImg.trim() || '/images/midi-dress.jpg',
+        imageUrl: catImg.trim() || './images/midi-dress.jpg',
       });
       setCatName('');
       setCatSub('');
@@ -232,7 +232,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
       <div className="space-y-4">
         <div className="flex items-center gap-2.5 px-2">
           <img
-            src="/images/magondi-logo.jpg"
+            src="./images/magondi-logo.jpg"
             alt="Magondi Logo"
             className="h-9 w-9 rounded-xl bg-white p-1 object-contain"
           />

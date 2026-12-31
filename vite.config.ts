@@ -3,6 +3,7 @@ import react from '@vitejs/plugin-react';
 import tailwindcss from '@tailwindcss/vite';
 
 export default defineConfig({
+  base: '/magondi-online-sales/',
   plugins: [react(), tailwindcss()],
   preview: {
     allowedHosts: true,

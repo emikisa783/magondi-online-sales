@@ -221,7 +221,7 @@ export const Storefront: React.FC<StorefrontProps> = ({
           <div className="flex items-center gap-2.5">
             <div className="bg-white p-1 rounded-xl shadow-sm border border-slate-200/70">
               <img
-                src="/images/magondi-logo.jpg"
+                src="./images/magondi-logo.jpg"
                 alt="Magondi Online Sales"
                 className="h-9 w-9 object-contain rounded-lg"
               />
@@ -716,7 +716,7 @@ export const Storefront: React.FC<StorefrontProps> = ({
           <div className="space-y-3">
             <div className="flex items-center gap-2.5">
               <img
-                src="/images/magondi-logo.jpg"
+                src="./images/magondi-logo.jpg"
                 alt="Magondi Logo"
                 className="h-10 w-10 rounded-xl bg-white p-1 object-contain"
               />

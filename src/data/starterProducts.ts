@@ -19,7 +19,7 @@ export const STARTER_BANNERS: BannerSlide[] = [
     badge: 'NEW SEASON DROPS',
     title: 'Fresh Streetwear & Dresses in Busia',
     subtitle: 'Shop curated men’s jackets, women’s dresses, and sneakers — delivered straight to your pin.',
-    imageUrl: '/images/bomber-jacket.jpg',
+    imageUrl: './images/bomber-jacket.jpg',
     ctaLabel: 'Shop Men’s Wear',
     targetCategory: "Men's Wear",
   },
@@ -28,7 +28,7 @@ export const STARTER_BANNERS: BannerSlide[] = [
     badge: 'WOMEN’S COLLECTION',
     title: 'Effortless Elegance Every Day',
     subtitle: 'Ribbed knit dresses, handbags, and footwear tailored for comfort and style.',
-    imageUrl: '/images/midi-dress.jpg',
+    imageUrl: './images/midi-dress.jpg',
     ctaLabel: 'Shop Women’s Wear',
     targetCategory: "Women's Wear",
   },
@@ -37,18 +37,18 @@ export const STARTER_BANNERS: BannerSlide[] = [
     badge: 'FOOTWEAR & DEALS',
     title: 'Step Out in Crisp Classics',
     subtitle: 'Limited-time flash deals on sneakers and two-piece sets across Busia District.',
-    imageUrl: '/images/sneakers.jpg',
+    imageUrl: './images/sneakers.jpg',
     ctaLabel: 'Shop Sneakers',
     targetCategory: 'Shoes & Sneakers',
   },
 ];
 
 export const STARTER_CATEGORIES: CategoryItem[] = [
-  { id: 'cat-1', name: "Men's Wear", subtitle: 'Jackets, Shirts & Sets', imageUrl: '/images/bomber-jacket.jpg' },
-  { id: 'cat-2', name: "Women's Wear", subtitle: 'Dresses & Tops', imageUrl: '/images/midi-dress.jpg' },
-  { id: 'cat-3', name: 'Shoes & Sneakers', subtitle: 'Casual & Sport', imageUrl: '/images/sneakers.jpg' },
-  { id: 'cat-4', name: 'Bags & Accessories', subtitle: 'Leather & Everyday', imageUrl: '/images/crossbody-bag.jpg' },
-  { id: 'cat-5', name: 'Other Goods', subtitle: 'Home & Lifestyle', imageUrl: '/images/hoodie-set.jpg' },
+  { id: 'cat-1', name: "Men's Wear", subtitle: 'Jackets, Shirts & Sets', imageUrl: './images/bomber-jacket.jpg' },
+  { id: 'cat-2', name: "Women's Wear", subtitle: 'Dresses & Tops', imageUrl: './images/midi-dress.jpg' },
+  { id: 'cat-3', name: 'Shoes & Sneakers', subtitle: 'Casual & Sport', imageUrl: './images/sneakers.jpg' },
+  { id: 'cat-4', name: 'Bags & Accessories', subtitle: 'Leather & Everyday', imageUrl: './images/crossbody-bag.jpg' },
+  { id: 'cat-5', name: 'Other Goods', subtitle: 'Home & Lifestyle', imageUrl: './images/hoodie-set.jpg' },
 ];
 
 const futureIso = (hoursAhead: number) =>
@@ -69,8 +69,8 @@ export const STARTER_PRODUCTS: Product[] = [
     material: 'Heavyweight Cotton Twill & Satin Lining',
     sizes: ['M', 'L', 'XL', 'XXL'],
     colors: ['Olive Green', 'Jet Black', 'Navy Blue'],
-    imageUrl: '/images/bomber-jacket.jpg',
-    galleryImages: ['/images/bomber-jacket.jpg', '/images/hoodie-set.jpg'],
+    imageUrl: './images/bomber-jacket.jpg',
+    galleryImages: ['./images/bomber-jacket.jpg', './images/hoodie-set.jpg'],
   },
   {
     id: 'starter-2',
@@ -86,8 +86,8 @@ export const STARTER_PRODUCTS: Product[] = [
     material: 'Breathable Ribbed Viscose Blend',
     sizes: ['S', 'M', 'L', 'XL'],
     colors: ['Terracotta', 'Espresso', 'Black'],
-    imageUrl: '/images/midi-dress.jpg',
-    galleryImages: ['/images/midi-dress.jpg', '/images/crossbody-bag.jpg'],
+    imageUrl: './images/midi-dress.jpg',
+    galleryImages: ['./images/midi-dress.jpg', './images/crossbody-bag.jpg'],
   },
   {
     id: 'starter-3',
@@ -103,8 +103,8 @@ export const STARTER_PRODUCTS: Product[] = [
     material: 'PU Leather & Rubber Cupsole',
     sizes: ['39', '40', '41', '42', '43', '44'],
     colors: ['White / Green', 'Triple White', 'White / Navy'],
-    imageUrl: '/images/sneakers.jpg',
-    galleryImages: ['/images/sneakers.jpg'],
+    imageUrl: './images/sneakers.jpg',
+    galleryImages: ['./images/sneakers.jpg'],
   },
   {
     id: 'starter-4',
@@ -120,8 +120,8 @@ export const STARTER_PRODUCTS: Product[] = [
     material: 'Textured Vegan Leather',
     sizes: ['One Size'],
     colors: ['Black / Gold', 'Tan / Gold'],
-    imageUrl: '/images/crossbody-bag.jpg',
-    galleryImages: ['/images/crossbody-bag.jpg'],
+    imageUrl: './images/crossbody-bag.jpg',
+    galleryImages: ['./images/crossbody-bag.jpg'],
   },
   {
     id: 'starter-5',
@@ -137,8 +137,8 @@ export const STARTER_PRODUCTS: Product[] = [
     material: '420gsm Cotton Fleece',
     sizes: ['S', 'M', 'L', 'XL', 'XXL'],
     colors: ['Charcoal', 'Heather Gray', 'Black'],
-    imageUrl: '/images/hoodie-set.jpg',
-    galleryImages: ['/images/hoodie-set.jpg', '/images/bomber-jacket.jpg'],
+    imageUrl: './images/hoodie-set.jpg',
+    galleryImages: ['./images/hoodie-set.jpg', './images/bomber-jacket.jpg'],
   },
 ];
 
